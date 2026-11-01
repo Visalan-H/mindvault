@@ -1,0 +1,88 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startTestApp, waitForDone } from './helpers.js';
+
+let app;
+const post = (body) =>
+  fetch(`${app.baseUrl}/api/capture`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+before(async () => {
+  app = await startTestApp({ workerOptions: { pollIntervalMs: 50 } });
+});
+after(() => app.close());
+
+test('capturing a note responds queued and the item reaches done with detail', async () => {
+  const res = await post({ note: 'Remember to renew the passport before spring.' });
+  assert.equal(res.status, 201);
+  const created = await res.json();
+  assert.equal(created.kind, 'note');
+  assert.equal(created.status, 'queued');
+  assert.equal(created.duplicate, false);
+
+  const item = await waitForDone(app.baseUrl, created.id);
+  assert.equal(item.id, created.id);
+  assert.equal(item.kind, 'note');
+  assert.equal(item.title, 'Untitled');
+  assert.equal(item.summary, 'A summary.');
+  assert.deepEqual(item.tags, ['tag']);
+  assert.deepEqual(item.topics, ['topic']);
+  assert.equal(item.extracted_text, 'Remember to renew the passport before spring.');
+  assert.equal(item.status, 'done');
+  assert.equal(item.chunk_count, 1);
+  assert.equal(item.attempts.length, 1);
+  assert.equal(item.attempts[0].status, 'done');
+  assert.equal(item.attempts[0].attempt_number, 1);
+  assert.ok(item.attempts[0].finished_at);
+});
+
+test('capturing the same note twice returns the first source as a duplicate', async () => {
+  const first = await (await post({ note: 'A unique note about gardening tools.' })).json();
+  const res = await post({ note: 'A unique note about gardening tools.' });
+  assert.equal(res.status, 200);
+  const second = await res.json();
+  assert.equal(second.duplicate, true);
+  assert.equal(second.id, first.id);
+});
+
+test('a long note is split into several chunks', async () => {
+  const note = Array.from({ length: 400 }, (_, i) => `lorem${i}`).join(' ');
+  const created = await (await post({ note })).json();
+  const item = await waitForDone(app.baseUrl, created.id);
+  assert.equal(item.status, 'done');
+  assert.ok(item.chunk_count > 3);
+});
+
+test('empty or missing notes are rejected', async () => {
+  assert.equal((await post({ note: '   ' })).status, 400);
+  assert.equal((await post({})).status, 400);
+});
+
+test('list shows recent items first with status and title', async () => {
+  const created = await (await post({ note: 'Most recent list entry about sailing.' })).json();
+  await waitForDone(app.baseUrl, created.id);
+  const list = await (await fetch(`${app.baseUrl}/api/items`)).json();
+  assert.equal(list[0].id, created.id);
+  assert.equal(list[0].kind, 'note');
+  assert.equal(list[0].title, 'Untitled');
+  assert.equal(list[0].status, 'done');
+  assert.ok(list[0].created_at);
+});
+
+test('item lookup rejects bad and unknown ids', async () => {
+  assert.equal((await fetch(`${app.baseUrl}/api/items/abc`)).status, 400);
+  assert.equal((await fetch(`${app.baseUrl}/api/items/999999`)).status, 404);
+});
+
+test('a processing failure is recorded on the attempt', async () => {
+  app.llm.failNext(1);
+  const created = await (await post({ note: 'This one hits a metadata failure.' })).json();
+  const item = await waitForDone(app.baseUrl, created.id);
+  assert.equal(item.status, 'failed');
+  assert.equal(item.title, null);
+  assert.match(item.attempts[0].error, /Fake LLM failure/);
+  assert.ok(item.attempts[0].finished_at);
+});

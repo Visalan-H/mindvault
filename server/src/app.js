@@ -1,8 +1,12 @@
 import express from 'express';
+import { createRouter } from './routes.js';
+import { createWorker } from './worker.js';
 
 export function createApp({ db, embedder, llm, storageDir, workerOptions = {} }) {
   const app = express();
   app.locals.deps = { db, embedder, llm, storageDir, workerOptions };
+  app.locals.worker = createWorker({ db, embedder, llm, storageDir }, workerOptions);
+  app.use(express.json());
 
   app.get('/api/health', async (req, res, next) => {
     try {
@@ -13,6 +17,8 @@ export function createApp({ db, embedder, llm, storageDir, workerOptions = {} })
     }
   });
 
+  app.use('/api', createRouter({ db }));
+
   app.use((err, req, res, next) => {
     console.error(err);
     res.status(500).json({ error: err.message });
@@ -21,17 +27,20 @@ export function createApp({ db, embedder, llm, storageDir, workerOptions = {} })
   return app;
 }
 
-// Listens and returns a handle; the worker will be started and stopped here later.
+// Listens, starts the worker, and returns a handle whose close() stops both.
 export function startServer(app, port = 0) {
   return new Promise((resolve, reject) => {
     const server = app.listen(port, () => {
+      app.locals.worker.start();
       resolve({
         port: server.address().port,
-        close: () =>
-          new Promise((res, rej) => {
+        close: async () => {
+          await app.locals.worker.stop();
+          await new Promise((res, rej) => {
             server.close((err) => (err ? rej(err) : res()));
             server.closeAllConnections();
-          }),
+          });
+        },
       });
     });
     server.once('error', reject);
