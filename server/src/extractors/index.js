@@ -1,12 +1,17 @@
+import { extractDocx } from './docx.js';
+import { extractImage } from './image.js';
 import { extractNote } from './note.js';
 import { extractPdf } from './pdf.js';
+import { extractSheet } from './sheet.js';
 import { extractUrl } from './url.js';
 
 // Each extractor takes { source, snapshot, storageDir, llm } and returns { text }.
-// Later kinds (pdf, url, docx, sheet, image) register here.
 const extractors = {
+  docx: extractDocx,
+  image: extractImage,
   note: extractNote,
   pdf: extractPdf,
+  sheet: extractSheet,
   url: extractUrl,
 };
 

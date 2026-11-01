@@ -27,7 +27,7 @@ export async function readCaptureInput(req) {
     if (!file) throw new CaptureError('Missing "file" field');
     // Multer decodes header filenames as latin1.
     const originalName = Buffer.from(file.originalname, 'latin1').toString('utf8');
-    const detected = detectFileKind(originalName);
+    const detected = detectFileKind(originalName, file.mimetype);
     if (!detected) throw new CaptureError(`Unsupported file type: ${originalName}`);
     const contentHash = sha256(file.buffer);
     return {
