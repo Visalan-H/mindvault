@@ -2,6 +2,7 @@ import express from 'express';
 import { CaptureError, readCaptureInput, saveCapture } from './capture.js';
 import { getItem, listItems } from './items.js';
 import { search, SEARCH_MODES } from './search.js';
+import { queueRetry } from './processing.js';
 
 const summarise = (source, status) => ({ id: source.id, kind: source.kind, status });
 
@@ -48,6 +49,18 @@ export function createRouter({ db, embedder }) {
       const mode = req.query.mode ?? 'hybrid';
       if (!SEARCH_MODES.includes(mode)) return res.status(400).json({ error: `Unknown mode: ${mode}` });
       res.json(await search(db, embedder, q, mode));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/items/:id/retry', async (req, res, next) => {
+    try {
+      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
+      const result = await queueRetry(db, req.params.id);
+      if (!result) return res.status(404).json({ error: 'Item not found' });
+      if (result.conflict) return res.status(409).json({ error: 'Already queued or running' });
+      res.status(202).json({ id: req.params.id, status: 'queued', attempt_number: result.attempt_number });
     } catch (err) {
       next(err);
     }
