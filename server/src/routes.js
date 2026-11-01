@@ -61,7 +61,7 @@ export function createRouter({ db, embedder, storageDir }) {
       const result = await queueRetry(db, req.params.id);
       if (!result) return res.status(404).json({ error: 'Item not found' });
       if (result.conflict) return res.status(409).json({ error: 'Already queued or running' });
-      res.status(202).json({ id: req.params.id, status: 'queued', attempt_number: result.attempt_number });
+      res.status(202).json({ id: Number(req.params.id), status: 'queued', attempt_number: result.attempt_number });
     } catch (err) {
       next(err);
     }
