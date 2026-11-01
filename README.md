@@ -41,7 +41,7 @@ This guide targets Windows 11. Commands are PowerShell; the npm scripts are cros
    | `DATABASE_URL` | Postgres connection string. The default matches `docker-compose.yml`. |
    | `GROQ_API_KEY` | Your Groq key. Required. |
    | `OLLAMA_URL` | Where Ollama listens. Default `http://localhost:11434`. |
-   | `STORAGE_DIR` | Where uploaded files are kept, relative to the `server` folder. Default `./storage`. |
+   | `STORAGE_DIR` | Where uploaded files are kept, relative to the repo root. Default `./storage`. |
    | `PORT` | Server port. Default `3001`. |
    | `IMAGE_READER` | Optional. Set to `tesseract` to read images locally with OCR instead of calling Groq's vision model. Leave unset otherwise. |
 
@@ -112,7 +112,7 @@ The database container must be running. Each test file creates and drops its own
 
   ```powershell
   docker compose down -v
-  Remove-Item -Recurse -Force server\storage
+  Remove-Item -Recurse -Force storage
   ```
 
   Then `docker compose up -d` and `npm run migrate` again.

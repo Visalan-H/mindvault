@@ -1,10 +1,7 @@
 import { createAdaptersFromEnv } from '../src/adapters/index.js';
+import { loadRootEnv } from '../src/env.js';
 
-try {
-  process.loadEnvFile('../.env'); // npm runs workspace scripts from server/
-} catch {
-  // no .env file; use the process environment
-}
+loadRootEnv();
 
 const paragraph =
   'Reciprocal rank fusion combines ranked lists from different retrievers by summing 1/(k+rank) ' +

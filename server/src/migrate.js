@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPool, DEFAULT_DATABASE_URL } from './db.js';
+import { loadRootEnv } from './env.js';
 
 const migrationsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 
@@ -38,11 +39,7 @@ export async function migrate(pool) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try {
-    process.loadEnvFile('../.env'); // npm runs workspace scripts from server/
-  } catch {
-    // no .env file; fall back to the process environment
-  }
+  loadRootEnv();
   const pool = createPool(process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL);
   try {
     const applied = await migrate(pool);
