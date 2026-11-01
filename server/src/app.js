@@ -17,7 +17,7 @@ export function createApp({ db, embedder, llm, storageDir, workerOptions = {} })
     }
   });
 
-  app.use('/api', createRouter({ db, storageDir }));
+  app.use('/api', createRouter({ db, embedder, storageDir }));
 
   app.use((err, req, res, next) => {
     console.error(err);

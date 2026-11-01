@@ -78,11 +78,21 @@ test('item lookup rejects bad and unknown ids', async () => {
 });
 
 test('a processing failure is recorded on the attempt', async () => {
-  app.llm.failNext(1);
-  const created = await (await post({ note: 'This one hits a metadata failure.' })).json();
-  const item = await waitForDone(app.baseUrl, created.id);
-  assert.equal(item.status, 'failed');
-  assert.equal(item.title, null);
-  assert.match(item.attempts[0].error, /Fake LLM failure/);
-  assert.ok(item.attempts[0].finished_at);
+  const single = await startTestApp({ workerOptions: { pollIntervalMs: 50, maxAttempts: 1 } });
+  try {
+    single.llm.failNext(1);
+    const res = await fetch(`${single.baseUrl}/api/capture`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ note: 'This one hits a metadata failure.' }),
+    });
+    const created = await res.json();
+    const item = await waitForDone(single.baseUrl, created.id);
+    assert.equal(item.status, 'failed');
+    assert.equal(item.title, null);
+    assert.match(item.attempts[0].error, /Fake LLM failure/);
+    assert.ok(item.attempts[0].finished_at);
+  } finally {
+    await single.close();
+  }
 });

@@ -1,6 +1,6 @@
 import { claimAttempt, processAttempt } from './processing.js';
 
-export function createWorker(deps, { pollIntervalMs = 2000 } = {}) {
+export function createWorker(deps, { pollIntervalMs = 2000, ...attemptOptions } = {}) {
   let running = false;
   let timer = null;
   let loop = null;
@@ -17,8 +17,8 @@ export function createWorker(deps, { pollIntervalMs = 2000 } = {}) {
     while (running) {
       let attempt = null;
       try {
-        attempt = await claimAttempt(deps.db);
-        if (attempt) await processAttempt(deps, attempt);
+        attempt = await claimAttempt(deps.db, attemptOptions);
+        if (attempt) await processAttempt(deps, attempt, attemptOptions);
       } catch (err) {
         console.error('Worker error', err);
       }
