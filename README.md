@@ -2,4 +2,4 @@
 
 # mindvault
 
-Created in [T3 Code](https://t3.codes).
+A personal knowledge vault that finds your saved files, pages and notes with hybrid BM25 and dense search.
