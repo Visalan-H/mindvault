@@ -26,7 +26,11 @@ export function createRouter({ db, embedder, storageDir }) {
 
   router.get('/items', async (req, res, next) => {
     try {
-      res.json(await listItems(db));
+      const limit = req.query.limit === undefined ? 50 : Number(req.query.limit);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+        return res.status(400).json({ error: 'limit must be an integer from 1 to 1000' });
+      }
+      res.json(await listItems(db, limit));
     } catch (err) {
       next(err);
     }

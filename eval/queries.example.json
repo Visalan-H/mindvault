@@ -1,0 +1,4 @@
+[
+  { "id": "example-1", "query": "PLACEHOLDER query text", "relevant": [1, 2] },
+  { "id": "example-2", "query": "PLACEHOLDER another query", "relevant": [3] }
+]
