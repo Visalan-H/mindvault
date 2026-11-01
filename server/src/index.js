@@ -3,7 +3,7 @@ import { createApp, startServer } from './app.js';
 import { createAdaptersFromEnv } from './adapters/index.js';
 
 try {
-  process.loadEnvFile();
+  process.loadEnvFile('../.env'); // npm runs workspace scripts from server/
 } catch {
   // no .env file; fall back to the process environment
 }

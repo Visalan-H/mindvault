@@ -39,7 +39,7 @@ export async function migrate(pool) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    process.loadEnvFile();
+    process.loadEnvFile('../.env'); // npm runs workspace scripts from server/
   } catch {
     // no .env file; fall back to the process environment
   }
