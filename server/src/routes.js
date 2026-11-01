@@ -1,6 +1,6 @@
 import express from 'express';
 import { CaptureError, readCaptureInput, saveCapture } from './capture.js';
-import { getItem, getOriginal, listItems } from './items.js';
+import { deleteItem, getItem, getOriginal, getRelated, listItems } from './items.js';
 import { search, SEARCH_MODES } from './search.js';
 import { queueRetry } from './processing.js';
 import { resolveStored } from './storage.js';
@@ -42,6 +42,27 @@ export function createRouter({ db, embedder, storageDir }) {
       const item = await getItem(db, req.params.id);
       if (!item) return res.status(404).json({ error: 'Item not found' });
       res.json(item);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/items/:id/related', async (req, res, next) => {
+    try {
+      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
+      const related = await getRelated(db, req.params.id);
+      if (!related) return res.status(404).json({ error: 'Item not found' });
+      res.json(related);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.delete('/items/:id', async (req, res, next) => {
+    try {
+      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
+      if (!(await deleteItem(db, storageDir, req.params.id))) return res.status(404).json({ error: 'Item not found' });
+      res.status(204).end();
     } catch (err) {
       next(err);
     }

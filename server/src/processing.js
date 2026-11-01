@@ -108,6 +108,8 @@ async function markFailed(db, attempt, err, { maxAttempts, backoffBaseMs }) {
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK');
+    // The Source was deleted while this attempt ran; there is nothing left to record.
+    if (e.code === '23503') return;
     throw e;
   } finally {
     client.release();
