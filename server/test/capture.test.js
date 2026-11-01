@@ -96,3 +96,12 @@ test('a processing failure is recorded on the attempt', async () => {
     await single.close();
   }
 });
+
+test('a note over the body limit gets a 413, not a server error', async () => {
+  const res = await fetch(`${app.baseUrl}/api/capture`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ note: 'x'.repeat(6 * 1024 * 1024) }),
+  });
+  assert.equal(res.status, 413);
+});

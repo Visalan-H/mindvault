@@ -6,7 +6,7 @@ export function createApp({ db, embedder, llm, storageDir, workerOptions = {} })
   const app = express();
   app.locals.deps = { db, embedder, llm, storageDir, workerOptions };
   app.locals.worker = createWorker({ db, embedder, llm, storageDir }, workerOptions);
-  app.use(express.json());
+  app.use(express.json({ limit: '5mb' }));
 
   app.get('/api/health', async (req, res, next) => {
     try {
@@ -20,8 +20,10 @@ export function createApp({ db, embedder, llm, storageDir, workerOptions = {} })
   app.use('/api', createRouter({ db, embedder, storageDir }));
 
   app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(500).json({ error: err.message });
+    // Body-parser and similar errors carry a 4xx status; anything else is ours.
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error(err);
+    res.status(status).json({ error: err.message });
   });
 
   return app;
