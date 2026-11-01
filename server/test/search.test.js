@@ -1,0 +1,96 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startTestApp, waitForDone } from './helpers.js';
+import { createFakeEmbedder } from './fakes/embedder.js';
+
+let app;
+const ids = {};
+
+async function capture(note) {
+  const res = await fetch(`${app.baseUrl}/api/capture`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ note }),
+  });
+  const { id } = await res.json();
+  await waitForDone(app.baseUrl, id);
+  return id;
+}
+
+const search = async (q, mode) => {
+  const qs = new URLSearchParams({ q, ...(mode ? { mode } : {}) });
+  const res = await fetch(`${app.baseUrl}/api/search?${qs}`);
+  return { status: res.status, body: await res.json() };
+};
+
+before(async () => {
+  app = await startTestApp({
+    embedder: createFakeEmbedder({ synonyms: { automobile: 'car' } }),
+    workerOptions: { pollIntervalMs: 50 },
+  });
+  ids.invoice = await capture('Payment reminder for invoice INV-20931 due next month.');
+  ids.car = await capture('The car needs new tyres and an oil change.');
+  ids.garden = await capture('Tomatoes grow best with plenty of sunshine and water.');
+  ids.long = await capture(Array.from({ length: 300 }, (_, i) => `pineapple${i} pizza`).join(' '));
+});
+after(() => app.close());
+
+test('bm25 finds an exact code that dense misses', async () => {
+  const bm25 = await search('INV-20931', 'bm25');
+  assert.equal(bm25.status, 200);
+  assert.equal(bm25.body[0].id, ids.invoice);
+  assert.equal(bm25.body[0].kind, 'note');
+  assert.ok(bm25.body[0].snippet.includes('INV-20931'));
+  assert.ok(bm25.body[0].score > 0);
+  for (const field of ['title', 'summary', 'tags']) assert.ok(field in bm25.body[0]);
+
+  const dense = await search('INV-20931', 'dense');
+  assert.equal(dense.status, 200);
+  assert.deepEqual(dense.body, []);
+});
+
+test('dense finds a paraphrase that bm25 misses', async () => {
+  const dense = await search('automobile', 'dense');
+  assert.equal(dense.body[0].id, ids.car);
+  const bm25 = await search('automobile', 'bm25');
+  assert.deepEqual(bm25.body, []);
+});
+
+test('hybrid is the default and covers both kinds of match', async () => {
+  const code = await search('INV-20931');
+  assert.equal(code.body[0].id, ids.invoice);
+  const para = await search('automobile', 'hybrid');
+  assert.equal(para.body[0].id, ids.car);
+});
+
+test('each item appears once even when several chunks match', async () => {
+  for (const mode of ['bm25', 'dense', 'hybrid']) {
+    const { body } = await search('pizza', mode);
+    const matches = body.filter((r) => r.id === ids.long);
+    assert.equal(matches.length, 1, mode);
+    assert.equal(new Set(body.map((r) => r.id)).size, body.length, mode);
+  }
+});
+
+test('results are ordered best first', async () => {
+  const { body } = await search('car tyres', 'hybrid');
+  for (let i = 1; i < body.length; i++) assert.ok(body[i - 1].score >= body[i].score);
+});
+
+test('unknown mode and empty query return 400', async () => {
+  assert.equal((await search('car', 'fuzzy')).status, 400);
+  assert.equal((await search('   ', 'bm25')).status, 400);
+  const res = await fetch(`${app.baseUrl}/api/search`);
+  assert.equal(res.status, 400);
+});
+
+// A fresh 'running' attempt keeps the worker from picking the row up and finishing it.
+test('only items with a done attempt are searchable', async () => {
+  const queued = await app.db.query(
+    `INSERT INTO sources (kind, note_text, content_hash) VALUES ('note', 'zebra stripes', 'hash-zebra') RETURNING id`,
+  );
+  await app.db.query(`INSERT INTO processing_attempts (source_id, status, locked_at) VALUES ($1, 'running', now())`, [queued.rows[0].id]);
+  await app.db.query(`INSERT INTO knowledge_items (source_id, title) VALUES ($1, 'Zebra')`, [queued.rows[0].id]);
+  await app.db.query(`INSERT INTO chunks (source_id, position, text) VALUES ($1, 0, 'zebra stripes')`, [queued.rows[0].id]);
+  assert.deepEqual((await search('zebra', 'bm25')).body, []);
+});
