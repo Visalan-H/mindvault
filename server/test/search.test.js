@@ -94,3 +94,21 @@ test('only items with a done attempt are searchable', async () => {
   await app.db.query(`INSERT INTO chunks (source_id, position, text) VALUES ($1, 0, 'zebra stripes')`, [queued.rows[0].id]);
   assert.deepEqual((await search('zebra', 'bm25')).body, []);
 });
+
+test('dense mode returns a full top 50 when more items match', async () => {
+  for (let i = 0; i < 60; i++) {
+    await fetch(`${app.baseUrl}/api/capture`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ note: `walrus colony report number ${'x'.repeat(i + 1)}` }),
+    });
+  }
+  const deadline = Date.now() + 20000;
+  let dense;
+  while (Date.now() < deadline) {
+    dense = await search('walrus colony', 'dense');
+    if (dense.body.length >= 50) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(dense.body.length, 50);
+});

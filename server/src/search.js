@@ -23,12 +23,11 @@ const denseList = (v) => `
 
 // Ranked chunk lists per mode; every variant yields (chunk_id, score).
 function chunkScores(mode, hasVector) {
-  const dense1 = mode === 'dense';
   if (mode === 'bm25') return { sql: `WITH ranked AS (${BM25_LIST}) SELECT id, score FROM ranked`, bm25: true, dense: false };
-  if (mode === 'dense') return { sql: `WITH ranked AS (${denseList(dense1 ? '$1' : '$2')}) SELECT id, score FROM ranked`, bm25: false, dense: true };
+  if (mode === 'dense') return { sql: `WITH ranked AS (${denseList('$1')}) SELECT id, score FROM ranked`, bm25: false, dense: true };
   const parts = [`bm25 AS (${BM25_LIST})`];
   if (hasVector) {
-    parts.push(`dense AS (${denseList(dense1 ? '$1' : '$2')})`);
+    parts.push(`dense AS (${denseList('$2')})`);
     return {
       sql: `WITH ${parts.join(', ')}
             SELECT COALESCE(b.id, d.id) AS id,
@@ -70,6 +69,21 @@ export async function search(db, embedder, query, mode) {
      LIMIT ${LIST_SIZE}`;
   // Dense-only binds just the vector as $1; hybrid binds the query text then the vector.
   const params = mode === 'dense' ? [vector] : plan.dense ? [query, vector] : [query];
-  const { rows } = await db.query(sql, params);
-  return rows;
+  if (!plan.dense) return (await db.query(sql, params)).rows;
+  // HNSW returns at most ef_search rows (default 40) and filters can drop more,
+  // so widen the scan to keep the dense list at its full 50.
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL hnsw.ef_search = 200');
+    await client.query("SET LOCAL hnsw.iterative_scan = 'strict_order'");
+    const { rows } = await client.query(sql, params);
+    await client.query('COMMIT');
+    return rows;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
