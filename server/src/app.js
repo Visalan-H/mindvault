@@ -1,6 +1,7 @@
 import express from 'express';
 import { createRouter } from './routes.js';
 import { createWorker } from './worker.js';
+import { serveWeb } from './static.js';
 
 export function createApp({ db, embedder, llm, storageDir, workerOptions = {} }) {
   const app = express();
@@ -18,6 +19,8 @@ export function createApp({ db, embedder, llm, storageDir, workerOptions = {} })
   });
 
   app.use('/api', createRouter({ db, embedder, storageDir }));
+
+  serveWeb(app);
 
   app.use((err, req, res, next) => {
     // Body-parser and similar errors carry a 4xx status; anything else is ours.
