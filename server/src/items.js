@@ -31,3 +31,12 @@ export async function getItem(db, id) {
   );
   return { ...rows[0], tags: rows[0].tags ?? [], topics: rows[0].topics ?? [], attempts: attempts.rows };
 }
+
+// The stored file a Source was captured from; null for notes and URLs.
+export async function getOriginal(db, id) {
+  const { rows } = await db.query(
+    'SELECT original_name, mime_type, storage_path FROM sources WHERE id = $1 AND storage_path IS NOT NULL',
+    [id],
+  );
+  return rows[0] ?? null;
+}
