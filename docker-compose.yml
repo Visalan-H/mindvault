@@ -8,7 +8,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - mindvault-data:/var/lib/postgresql/data
+      - mindvault-data:/var/lib/postgresql
 
 volumes:
   mindvault-data:

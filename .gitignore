@@ -4,10 +4,3 @@ node_modules/
 !.env.example
 storage/
 dist/
-CLAUDE.md
-AGENTS.md
-.claude/
-.scratch/
-docs/agents/
-docs/paper/
-.worktrees/
