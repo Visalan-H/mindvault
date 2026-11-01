@@ -9,4 +9,4 @@ export async function storeBytes(storageDir, name, bytes) {
   return name;
 }
 
-export const resolveStored = (storageDir, relativePath) => path.join(storageDir, relativePath);
+export const resolveStored = (storageDir, relativePath) => path.resolve(storageDir, relativePath);
