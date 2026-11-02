@@ -78,6 +78,20 @@ test('item lookup rejects bad and unknown ids', async () => {
   assert.equal((await fetch(`${app.baseUrl}/api/items/999999`)).status, 404);
 });
 
+test('ids too large for the database are rejected as bad input on every item route', async () => {
+  const huge = '99999999999999999999';
+  for (const [method, path] of [
+    ['GET', ''],
+    ['GET', '/related'],
+    ['GET', '/original'],
+    ['POST', '/retry'],
+    ['DELETE', ''],
+  ]) {
+    const res = await fetch(`${app.baseUrl}/api/items/${huge}${path}`, { method });
+    assert.equal(res.status, 400, `${method} ${path}`);
+  }
+});
+
 test('a processing failure is recorded on the attempt', async () => {
   const single = await startTestApp({ workerOptions: { pollIntervalMs: 50, maxAttempts: 1 } });
   try {

@@ -10,6 +10,14 @@ const summarise = (source, status) => ({ id: source.id, kind: source.kind, statu
 export function createRouter({ db, embedder, storageDir }) {
   const router = express.Router();
 
+  // Ids are bigint in the database but travel as JSON numbers, so cap them at the safe integer range.
+  router.param('id', (req, res, next, id) => {
+    if (!/^\d+$/.test(id) || Number(id) > Number.MAX_SAFE_INTEGER) {
+      return res.status(400).json({ error: 'Invalid id' });
+    }
+    next();
+  });
+
   router.post('/capture', async (req, res, next) => {
     try {
       const input = await readCaptureInput(req);
@@ -38,7 +46,6 @@ export function createRouter({ db, embedder, storageDir }) {
 
   router.get('/items/:id', async (req, res, next) => {
     try {
-      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
       const item = await getItem(db, req.params.id);
       if (!item) return res.status(404).json({ error: 'Item not found' });
       res.json(item);
@@ -49,7 +56,6 @@ export function createRouter({ db, embedder, storageDir }) {
 
   router.get('/items/:id/related', async (req, res, next) => {
     try {
-      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
       const related = await getRelated(db, req.params.id);
       if (!related) return res.status(404).json({ error: 'Item not found' });
       res.json(related);
@@ -60,7 +66,6 @@ export function createRouter({ db, embedder, storageDir }) {
 
   router.delete('/items/:id', async (req, res, next) => {
     try {
-      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
       if (!(await deleteItem(db, storageDir, req.params.id))) return res.status(404).json({ error: 'Item not found' });
       res.status(204).end();
     } catch (err) {
@@ -82,7 +87,6 @@ export function createRouter({ db, embedder, storageDir }) {
 
   router.post('/items/:id/retry', async (req, res, next) => {
     try {
-      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
       const result = await queueRetry(db, req.params.id);
       if (!result) return res.status(404).json({ error: 'Item not found' });
       if (result.conflict) return res.status(409).json({ error: 'Already queued or running' });
@@ -94,7 +98,6 @@ export function createRouter({ db, embedder, storageDir }) {
 
   router.get('/items/:id/original', async (req, res, next) => {
     try {
-      if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
       const original = await getOriginal(db, req.params.id);
       if (!original) return res.status(404).json({ error: 'No original stored for this item' });
       res.type(original.mime_type ?? 'application/octet-stream');
