@@ -12,6 +12,8 @@ function usePendingStatuses(items, onSettled) {
   const [live, setLive] = useState({});
   const settled = useRef(onSettled);
   settled.current = onSettled;
+  // A reloaded list carries fresh statuses, such as queued after a retry; older poll results no longer apply.
+  useEffect(() => setLive({}), [items]);
   const pendingKey = items
     .filter((i) => i.status && !FINAL.includes(live[i.id] ?? i.status))
     .map((i) => i.id)
