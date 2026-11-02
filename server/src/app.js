@@ -5,7 +5,6 @@ import { serveWeb } from './static.js';
 
 export function createApp({ db, embedder, llm, storageDir, workerOptions = {} }) {
   const app = express();
-  app.locals.deps = { db, embedder, llm, storageDir, workerOptions };
   app.locals.worker = createWorker({ db, embedder, llm, storageDir }, workerOptions);
   app.use(express.json({ limit: '5mb' }));
 

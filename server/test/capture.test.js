@@ -62,6 +62,16 @@ test('empty or missing notes are rejected', async () => {
   assert.equal((await post({})).status, 400);
 });
 
+test('malformed JSON is rejected as bad input', async () => {
+  const res = await fetch(`${app.baseUrl}/api/capture`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{"note": ',
+  });
+  assert.equal(res.status, 400);
+  assert.ok((await res.json()).error);
+});
+
 test('list shows recent items first with status and title', async () => {
   const created = await (await post({ note: 'Most recent list entry about sailing.' })).json();
   await waitForDone(app.baseUrl, created.id);
