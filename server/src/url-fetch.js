@@ -2,6 +2,7 @@ import { CaptureError } from './capture-error.js';
 
 const FETCH_TIMEOUT_MS = 15000;
 const MAX_PAGE_BYTES = 20 * 1024 * 1024;
+const HTML_TYPES = ['text/html', 'application/xhtml+xml'];
 
 const reason = (err) =>
   err.name === 'TimeoutError' ? 'timed out' : (err.cause?.message ?? err.message);
@@ -27,6 +28,11 @@ export async function fetchPage(rawUrl, { timeoutMs = FETCH_TIMEOUT_MS } = {}) {
     throw new CaptureError(`Could not fetch URL: ${reason(err)}`, 502);
   }
   if (!res.ok) throw new CaptureError(`URL responded with status ${res.status}`, 502);
+  const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  if (type && !HTML_TYPES.includes(type)) {
+    await res.body?.cancel();
+    throw new CaptureError(`URL serves ${type}, not a web page. Download the file and upload it instead.`, 415);
+  }
   return { url: res.url || url.toString(), html: await readBody(res) };
 }
 

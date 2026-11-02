@@ -38,6 +38,10 @@ before(async () => {
       res.writeHead(404).end('nope');
       return;
     }
+    if (req.url === '/report.pdf') {
+      res.writeHead(200, { 'content-type': 'application/pdf' }).end(pdfBytes);
+      return;
+    }
     if (req.url === '/stalls') {
       res.writeHead(200, { 'content-type': 'text/html' }).write('<html><body>');
       return;
@@ -140,6 +144,12 @@ test('capturing a URL whose content is unchanged is a duplicate', async () => {
   const second = await res.json();
   assert.equal(second.duplicate, true);
   assert.equal(second.id, first.id);
+});
+
+test('a URL that serves a file instead of a web page is refused with a hint to upload it', async () => {
+  const res = await captureUrl('/report.pdf');
+  assert.equal(res.status, 415);
+  assert.match((await res.json()).error, /application\/pdf.*upload/);
 });
 
 test('a page larger than the size cap is rejected without reading it all', async () => {
