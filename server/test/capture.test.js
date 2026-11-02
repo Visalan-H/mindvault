@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestApp, waitForDone } from './helpers.js';
+import { createFakeLlm } from './fakes/llm.js';
 
 let app;
 const post = (body) =>
@@ -112,6 +113,28 @@ test('item detail never reports a status that disagrees with its attempts', asyn
     await Promise.all([poll(), poll(), poll(), poll()]);
   }
   assert.equal(mismatches, 0);
+});
+
+test('NUL characters, which Postgres text cannot store, are dropped from notes and extracted text', async () => {
+  const res = await post({ note: 'nul\u0000separated note' });
+  assert.equal(res.status, 201);
+  const note = await waitForDone(app.baseUrl, (await res.json()).id);
+  assert.equal(note.extracted_text, 'nulseparated note');
+
+  const ocr = await startTestApp({
+    workerOptions: { pollIntervalMs: 50, maxAttempts: 1 },
+    llm: createFakeLlm({ imageText: 'scanned\u0000text' }),
+  });
+  try {
+    const form = new FormData();
+    form.append('file', new Blob([Buffer.from('not really a png')]), 'scan.png');
+    const created = await (await fetch(`${ocr.baseUrl}/api/capture`, { method: 'POST', body: form })).json();
+    const image = await waitForDone(ocr.baseUrl, created.id);
+    assert.equal(image.status, 'done', image.attempts[0].error);
+    assert.match(image.extracted_text, /^scannedtext/);
+  } finally {
+    await ocr.close();
+  }
 });
 
 test('a note over the body limit gets a 413, not a server error', async () => {

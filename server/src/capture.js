@@ -4,6 +4,7 @@ import multer from 'multer';
 import { CaptureError } from './capture-error.js';
 import { detectFileKind } from './file-kinds.js';
 import { storeBytes } from './storage.js';
+import { stripNul } from './text.js';
 import { fetchPage } from './url-fetch.js';
 
 export { CaptureError };
@@ -41,8 +42,9 @@ export async function readCaptureInput(req) {
   }
   const body = req.body ?? {};
   if (typeof body.note === 'string') {
-    if (!body.note.trim()) throw new CaptureError('Note is empty');
-    return { kind: 'note', contentHash: sha256(body.note), noteText: body.note };
+    const note = stripNul(body.note);
+    if (!note.trim()) throw new CaptureError('Note is empty');
+    return { kind: 'note', contentHash: sha256(note), noteText: note };
   }
   if (typeof body.url === 'string') {
     const page = await fetchPage(body.url.trim());

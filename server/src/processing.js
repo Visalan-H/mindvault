@@ -1,5 +1,6 @@
 import { chunkText } from './chunker.js';
 import { extractText } from './extractors/index.js';
+import { stripNul } from './text.js';
 import { meanVector, toVectorLiteral } from './vector.js';
 
 export const DEFAULTS = { maxAttempts: 3, backoffBaseMs: 30000, staleLockMs: 5 * 60 * 1000 };
@@ -41,8 +42,8 @@ async function runPipeline({ db, embedder, llm, storageDir }, attempt) {
     await db.query('SELECT * FROM snapshots WHERE source_id = $1 ORDER BY id LIMIT 1', [source.id])
   ).rows[0];
 
-  const { text } = await extractText({ source, snapshot, storageDir, llm });
-  const pieces = chunkText(text ?? '');
+  const text = stripNul((await extractText({ source, snapshot, storageDir, llm })).text ?? '');
+  const pieces = chunkText(text);
   if (pieces.length === 0) throw new Error('No text could be extracted');
 
   const vectors = await embedder.embedDocuments(pieces);
