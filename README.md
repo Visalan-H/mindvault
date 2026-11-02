@@ -69,7 +69,7 @@ This guide targets Windows 11. Commands are PowerShell; the npm scripts are cros
 
 7. Run it.
 
-   - Development: `npm run dev`, then open http://localhost:5173. Vite serves the page and proxies `/api` to the server on `PORT` (3001).
+   - Development: `npm run dev`, then open http://localhost:5173. It starts the database container, waits for it to accept connections, applies any new migrations, then starts the server and Vite. Vite serves the page and proxies `/api` to the server on `PORT` (3001). The container has `restart: unless-stopped`, so it also comes back on its own after a reboot once Docker is running.
    - Single process: `npm run build`, then `npm start --workspace server`, and open http://localhost:3001.
 
 ## Using it
@@ -99,7 +99,7 @@ The results are printed and written to `eval/results-<timestamp>.md`, together w
 npm test
 ```
 
-The database container must be running. Each test file creates and drops its own temporary database, and uses a fake embedder and LLM, so Ollama and Groq are not needed.
+`npm test` starts the database container first if it is not running. Each test file creates and drops its own temporary database, and uses a fake embedder and LLM, so Ollama and Groq are not needed.
 
 ## Troubleshooting
 
@@ -115,7 +115,7 @@ The database container must be running. Each test file creates and drops its own
   Remove-Item -Recurse -Force storage
   ```
 
-  Then `docker compose up -d` and `npm run migrate` again.
+  Then `npm run dev` recreates the database and tables.
 
 ## If Docker takes too long: Neon fallback
 

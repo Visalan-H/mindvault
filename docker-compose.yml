@@ -2,6 +2,7 @@ services:
   db:
     image: paradedb/paradedb:latest
     container_name: mindvault-db
+    restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: mindvault
@@ -9,6 +10,12 @@ services:
       - "5432:5432"
     volumes:
       - mindvault-data:/var/lib/postgresql
+    healthcheck:
+      # TCP, not the socket: during first-run init Postgres listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "mindvault"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
 volumes:
   mindvault-data:

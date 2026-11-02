@@ -10,9 +10,12 @@
     "web"
   ],
   "scripts": {
+    "db": "docker compose up -d --wait",
+    "pretest": "npm run db",
     "test": "npm test --workspace server",
     "build": "npm run build --workspace web",
     "migrate": "npm run migrate --workspace server",
+    "predev": "npm run db && npm run migrate",
     "dev": "concurrently -n server,web \"npm run dev --workspace server\" \"npm run dev --workspace web\"",
     "smoke": "npm run smoke --workspace server",
     "eval": "node eval/run-eval.js",
