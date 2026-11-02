@@ -38,6 +38,16 @@ before(async () => {
       res.writeHead(404).end('nope');
       return;
     }
+    if (req.url === '/latin1-meta') {
+      const html = `<meta charset="windows-1252">${article('Caf\xe9 cr\xe8me at the march\xe9 in Li\xe8ge.')}`;
+      res.writeHead(200, { 'content-type': 'text/html' }).end(Buffer.from(html, 'latin1'));
+      return;
+    }
+    if (req.url === '/latin1-header') {
+      const html = article('Na\xefve r\xe9sum\xe9 tips from Z\xfcrich.');
+      res.writeHead(200, { 'content-type': 'text/html; charset=ISO-8859-1' }).end(Buffer.from(html, 'latin1'));
+      return;
+    }
     if (req.url === '/report.pdf') {
       res.writeHead(200, { 'content-type': 'application/pdf' }).end(pdfBytes);
       return;
@@ -144,6 +154,17 @@ test('capturing a URL whose content is unchanged is a duplicate', async () => {
   const second = await res.json();
   assert.equal(second.duplicate, true);
   assert.equal(second.id, first.id);
+});
+
+test('page text is decoded with the charset the page declares, defaulting to UTF-8', async () => {
+  const extracted = async (path) => {
+    const created = await (await captureUrl(path)).json();
+    return (await waitForDone(app.baseUrl, created.id)).extracted_text;
+  };
+  assert.match(await extracted('/latin1-meta'), /Café crème at the marché in Liège/);
+  assert.match(await extracted('/latin1-header'), /Naïve résumé tips from Zürich/);
+  page = article('Smørrebrød and crème brûlée, undeclared UTF-8.');
+  assert.match(await extracted('/utf8'), /Smørrebrød and crème brûlée/);
 });
 
 test('a URL that serves a file instead of a web page is refused with a hint to upload it', async () => {

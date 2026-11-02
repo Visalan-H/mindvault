@@ -55,7 +55,8 @@ export async function readCaptureInput(req) {
       kind: 'url',
       contentHash,
       url: page.url,
-      mimeType: 'text/html',
+      // Keeps the charset parameter, which the extractor needs to decode the snapshot.
+      mimeType: page.contentType,
       htmlBytes: page.html,
       htmlName: `${contentHash}.html`,
     };

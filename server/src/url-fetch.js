@@ -33,7 +33,11 @@ export async function fetchPage(rawUrl, { timeoutMs = FETCH_TIMEOUT_MS } = {}) {
     await res.body?.cancel();
     throw new CaptureError(`URL serves ${type}, not a web page. Download the file and upload it instead.`, 415);
   }
-  return { url: res.url || url.toString(), html: await readBody(res) };
+  return {
+    url: res.url || url.toString(),
+    html: await readBody(res),
+    contentType: res.headers.get('content-type') ?? 'text/html',
+  };
 }
 
 // Reads the body in chunks so an oversized page is refused before it fills memory.
