@@ -112,6 +112,14 @@ test('unsupported file types and missing file fields are rejected', async () => 
   assert.equal(res.status, 400);
 });
 
+test('an upload over the size limit gets a 413 and creates no item', async () => {
+  const before = (await (await fetch(`${app.baseUrl}/api/items`)).json()).length;
+  const res = await upload(Buffer.alloc(50 * 1024 * 1024 + 1), 'huge.pdf');
+  assert.equal(res.status, 413);
+  assert.match((await res.json()).error, /50 MB/);
+  assert.equal((await (await fetch(`${app.baseUrl}/api/items`)).json()).length, before);
+});
+
 test('notes have no original to download', async () => {
   const note = await (
     await fetch(`${app.baseUrl}/api/capture`, {

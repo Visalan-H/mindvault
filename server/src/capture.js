@@ -11,7 +11,8 @@ export { CaptureError };
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
-const upload = multer({ storage: multer.memoryStorage() }).single('file');
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES } }).single('file');
 const parseMultipart = (req) =>
   new Promise((resolve, reject) => upload(req, null, (err) => (err ? reject(err) : resolve())));
 
@@ -22,6 +23,9 @@ export async function readCaptureInput(req) {
     try {
       await parseMultipart(req);
     } catch (err) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        throw new CaptureError(`File is larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`, 413);
+      }
       throw new CaptureError(err.message);
     }
     const file = req.file;
