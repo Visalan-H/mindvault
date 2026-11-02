@@ -72,10 +72,12 @@ This guide targets Windows 11. Commands are PowerShell; the npm scripts are cros
    - Development: `npm run dev`, then open http://localhost:5173. It starts the database container, waits for it to accept connections, applies any new migrations, then starts the server and Vite. Vite serves the page and proxies `/api` to the server on `PORT` (3001). The container has `restart: unless-stopped`, so it also comes back on its own after a reboot once Docker is running.
    - Single process: `npm run build`, then `npm start --workspace server`, and open http://localhost:3001.
 
+   The server accepts connections from this machine only. The API has no login, so it is not exposed to the network.
+
 ## Using it
 
-- Drop files onto the drop zone (or click it): pdf, docx, xlsx, csv, png, jpg, webp.
-- Paste a URL, or write a note, and submit.
+- Drop files onto the drop zone (or click it): pdf, docx, xlsx, csv, png, jpg, webp. Files are limited to 50 MB.
+- Paste a URL, or write a note, and submit. A URL must serve an HTML page of at most 20 MB. For a link to a PDF or other file, download it and drop the file instead.
 - Each item shows a status badge while it is processed in the background. A failed item can be retried.
 - Click an item to open its drawer: summary, tags, topics, text, related items, and the Retry and Delete buttons. Delete is permanent.
 - Search from the box at the top. Add `?debug=1` to the address (http://localhost:5173/?debug=1) to show a switch between hybrid, bm25 and dense modes.
@@ -107,6 +109,7 @@ npm test
 - **Docker will not start / `docker compose` fails.** Make sure Docker Desktop is running and using the WSL2 engine (`wsl --status`).
 - **"Ollama is not reachable".** Start Ollama (it normally runs in the tray), check `OLLAMA_URL`, and confirm the model is pulled with `ollama list`.
 - **Groq "rate limited (HTTP 429)".** Retried automatically: an item gets 3 processing attempts with increasing backoff. If it still ends up failed, press Retry in the drawer after a minute.
+- **An image fails with "HTTP 413" from Groq.** Groq refused the image as too large. Use a smaller image, or set `IMAGE_READER=tesseract`.
 - **"GROQ_API_KEY is not set".** `.env` must be in the repository root, with no quotes around the key. Restart the server after editing it.
 - **Reset everything.** Stop the server, then:
 
@@ -123,13 +126,10 @@ If getting Docker working takes more than 30 minutes, you can use Neon's free Po
 
 This codebase does not implement that. It is a code change you would have to make yourself (migration and the lexical half of search). The paper would then say "lexical" instead of "BM25".
 
-## Not yet verified on a real machine
+## Not yet verified
 
-- Live Ollama embeddings and live Groq metadata and image calls. They were only tested against stubbed HTTP.
-- The tesseract OCR fallback (`IMAGE_READER=tesseract`).
-- `docker compose` on Windows with WSL2. It was verified on Linux only.
-- Drag-and-drop and file/URL capture through the browser page. The API paths behind them are tested.
-- Search quality with real embeddings. Tests use a fake embedder.
+- `docker compose` on Windows with WSL2, and drag-and-drop in a Windows browser. Both were verified on Linux only.
+- Search quality with real embeddings. All three modes return sensible results on a handful of items; the evaluation measures which is best.
 
 ## Project layout
 
