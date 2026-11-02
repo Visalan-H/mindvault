@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOllamaEmbedder } from '../../src/adapters/ollama-embedder.js';
 import { createGroqLlm } from '../../src/adapters/groq-llm.js';
-import { createTesseractImageReader } from '../../src/adapters/tesseract-image-reader.js';
+import { createTesseractImageReader, importTesseract } from '../../src/adapters/tesseract-image-reader.js';
 
 function stubFetch(handler) {
   const calls = [];
@@ -137,6 +137,10 @@ test('an image reader replaces the vision model for describeImage', async () => 
   const llm = createGroqLlm({ apiKey: 'k', fetch, imageReader });
   assert.deepEqual(await llm.describeImage(Buffer.from('x'), 'image/png'), { text: 'ocr', description: 'd' });
   assert.equal(calls.length, 0);
+});
+
+test('the real tesseract.js import yields a recognize function', async () => {
+  assert.equal(typeof (await importTesseract()).recognize, 'function');
 });
 
 test('tesseract reader loads lazily and wraps recognised text', async () => {
