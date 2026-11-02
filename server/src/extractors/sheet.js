@@ -6,7 +6,7 @@ import { resolveStored } from '../storage.js';
 // first row is the header. When a workbook has several sheets each line is prefixed "[Sheet] ".
 export async function extractSheet({ source, storageDir }) {
   const buffer = await readFile(resolveStored(storageDir, source.storage_path));
-  const workbook = XLSX.read(buffer, { type: 'buffer' });
+  const workbook = source.mime_type === 'text/csv' ? readCsv(buffer) : XLSX.read(buffer, { type: 'buffer' });
   const prefixed = workbook.SheetNames.length > 1;
   const lines = [];
   for (const name of workbook.SheetNames) {
@@ -23,4 +23,16 @@ export async function extractSheet({ source, storageDir }) {
     }
   }
   return { text: lines.join('\n') };
+}
+
+// SheetJS reads CSV bytes without a BOM as latin-1, which garbles UTF-8. Decode UTF-8 first and
+// keep the latin-1 reading for bytes that are not valid UTF-8, such as legacy Excel exports.
+function readCsv(buffer) {
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return XLSX.read(buffer, { type: 'buffer' });
+  }
+  return XLSX.read(text, { type: 'string' });
 }

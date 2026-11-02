@@ -97,6 +97,13 @@ test('a csv upload is searchable and keeps header prefixes', async () => {
   assert.match(results[0].snippet, /Product: flibbertigibbet/);
 });
 
+test('a UTF-8 csv keeps its accents, and a legacy windows-1252 export still reads', async () => {
+  const utf8 = await captureDone(Buffer.from('Name,City\nCafé Crème,Zürich\n', 'utf8'), 'cafes.csv');
+  assert.equal(utf8.item.extracted_text, 'Name: Café Crème | City: Zürich');
+  const legacy = await captureDone(Buffer.from('Name,City\nNaïve Bistro,Liège\n', 'latin1'), 'bistros.csv');
+  assert.equal(legacy.item.extracted_text, 'Name: Naïve Bistro | City: Liège');
+});
+
 test('an image upload indexes both the transcribed text and the description', async () => {
   const { created, item } = await captureDone(png, 'screenshot.png', 'image/png');
   assert.equal(created.kind, 'image');
