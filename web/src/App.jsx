@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import CaptureBar from './components/CaptureBar.jsx';
 import SearchBox from './components/SearchBox.jsx';
 import ItemList from './components/ItemList.jsx';
@@ -28,13 +28,18 @@ export default function App() {
   }, [loadRecent]);
 
   const q = query.trim();
+  // Responses can arrive out of order; only the newest request may set results.
+  const latestSearch = useRef(0);
   const runSearch = useCallback(async () => {
     if (!q) return;
+    const request = ++latestSearch.current;
     try {
-      setResults(await api.search(q, debug ? mode : undefined));
+      const found = await api.search(q, debug ? mode : undefined);
+      if (request !== latestSearch.current) return;
+      setResults(found);
       setError('');
     } catch (err) {
-      setError(err.message);
+      if (request === latestSearch.current) setError(err.message);
     }
   }, [q, mode]);
 
