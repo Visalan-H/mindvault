@@ -32,10 +32,11 @@ export function createApp({ db, embedder, llm, storageDir, workerOptions = {} })
   return app;
 }
 
-// Listens, starts the worker, and returns a handle whose close() stops both.
+// Listens on loopback only, since the API has no auth. Starts the worker and returns a handle
+// whose close() stops both.
 export function startServer(app, port = 0) {
   return new Promise((resolve, reject) => {
-    const server = app.listen(port, () => {
+    const server = app.listen(port, '127.0.0.1', () => {
       app.locals.worker.start();
       resolve({
         port: server.address().port,
