@@ -77,7 +77,7 @@ test('groq metadata sends model, auth and json mode, and normalises output', asy
   assert.deepEqual(result, { title: 'A Title', summary: 'Sum', tags: ['a', 'b'], topics: ['t'] });
   assert.equal(calls[0].url, 'https://api.groq.com/openai/v1/chat/completions');
   assert.equal(calls[0].headers.Authorization, 'Bearer k123');
-  assert.equal(calls[0].body.model, 'llama-3.1-8b-instant');
+  assert.equal(calls[0].body.model, 'openai/gpt-oss-20b');
   assert.deepEqual(calls[0].body.response_format, { type: 'json_object' });
   assert.equal(calls[0].body.messages.at(-1).content, 'hello world');
 });
@@ -126,7 +126,7 @@ test('groq describeImage sends a base64 data URL to the vision model', async () 
   const result = await llm.describeImage(Buffer.from('abc'), 'image/png');
 
   assert.deepEqual(result, { text: 'Hello', description: 'A sign' });
-  assert.equal(calls[0].body.model, 'meta-llama/llama-4-scout-17b-16e-instruct');
+  assert.equal(calls[0].body.model, 'qwen/qwen3.8-27b');
   const parts = calls[0].body.messages[0].content;
   assert.equal(parts.find((p) => p.type === 'image_url').image_url.url, `data:image/png;base64,${Buffer.from('abc').toString('base64')}`);
 });

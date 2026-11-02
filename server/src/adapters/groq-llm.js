@@ -1,7 +1,7 @@
 const ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
-const METADATA_MODEL = 'llama-3.1-8b-instant';
-const IMAGE_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
-const MAX_INPUT_CHARS = 12000; // keeps well under the 8B model's context window
+const METADATA_MODEL = 'openai/gpt-oss-20b';
+const IMAGE_MODEL = 'qwen/qwen3.8-27b';
+const MAX_INPUT_CHARS = 12000; // keeps prompts short and cheap; both models accept 131072 tokens
 
 const METADATA_PROMPT =
   'You read a document and reply with JSON only, in the shape ' +
@@ -42,7 +42,7 @@ export function normalizeMetadata(raw) {
 export function createGroqLlm({
   apiKey = process.env.GROQ_API_KEY,
   fetch = globalThis.fetch,
-  imageReader = null, // optional { describeImage } that replaces Scout, e.g. tesseract
+  imageReader = null, // optional { describeImage } that replaces the Groq image model, e.g. tesseract
 } = {}) {
   async function complete(body) {
     if (!apiKey) throw new Error('GROQ_API_KEY is not set');
