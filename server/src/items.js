@@ -17,22 +17,35 @@ export async function listItems(db, limit = 50) {
 }
 
 export async function getItem(db, id) {
-  const { rows } = await db.query(
-    `SELECT s.id, s.kind, s.original_name, s.url, s.created_at,
-            k.title, k.summary, k.tags, k.topics, k.extracted_text,
-            (SELECT count(*)::int FROM chunks c WHERE c.source_id = s.id) AS chunk_count,
-            ${LATEST_STATUS} AS status
-       FROM sources s LEFT JOIN knowledge_items k ON k.source_id = s.id
-      WHERE s.id = $1`,
-    [id],
-  );
-  if (!rows[0]) return null;
-  const attempts = await db.query(
-    `SELECT id, status, attempt_number, error, started_at, finished_at
-       FROM processing_attempts WHERE source_id = $1 ORDER BY id`,
-    [id],
-  );
-  return { ...rows[0], tags: rows[0].tags ?? [], topics: rows[0].topics ?? [], attempts: attempts.rows };
+  const client = await db.connect();
+  try {
+    // Both reads share one snapshot, so the status agrees with the attempts while the worker commits.
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const { rows } = await client.query(
+      `SELECT s.id, s.kind, s.original_name, s.url, s.created_at,
+              k.title, k.summary, k.tags, k.topics, k.extracted_text,
+              (SELECT count(*)::int FROM chunks c WHERE c.source_id = s.id) AS chunk_count,
+              ${LATEST_STATUS} AS status
+         FROM sources s LEFT JOIN knowledge_items k ON k.source_id = s.id
+        WHERE s.id = $1`,
+      [id],
+    );
+    const attempts = rows[0]
+      ? await client.query(
+          `SELECT id, status, attempt_number, error, started_at, finished_at
+             FROM processing_attempts WHERE source_id = $1 ORDER BY id`,
+          [id],
+        )
+      : null;
+    await client.query('COMMIT');
+    if (!rows[0]) return null;
+    return { ...rows[0], tags: rows[0].tags ?? [], topics: rows[0].topics ?? [], attempts: attempts.rows };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // The stored file a Source was captured from; null for notes and URLs.

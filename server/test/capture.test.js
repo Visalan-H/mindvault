@@ -97,6 +97,23 @@ test('a processing failure is recorded on the attempt', async () => {
   }
 });
 
+test('item detail never reports a status that disagrees with its attempts', async () => {
+  let mismatches = 0;
+  for (let n = 0; n < 15; n++) {
+    const { id } = await (await post({ note: `Consistency check ${n} ${'filler '.repeat(40)}` })).json();
+    const poll = async () => {
+      for (;;) {
+        const item = await (await fetch(`${app.baseUrl}/api/items/${id}`)).json();
+        const latest = item.attempts.at(-1)?.status;
+        if (latest !== item.status) mismatches++;
+        if (latest === 'done' || latest === 'failed') return;
+      }
+    };
+    await Promise.all([poll(), poll(), poll(), poll()]);
+  }
+  assert.equal(mismatches, 0);
+});
+
 test('a note over the body limit gets a 413, not a server error', async () => {
   const res = await fetch(`${app.baseUrl}/api/capture`, {
     method: 'POST',
