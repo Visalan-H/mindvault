@@ -21,13 +21,20 @@ export default function CaptureBar({ onCaptured, onOpen }) {
       onCaptured();
     } catch (err) {
       setError(err.message);
+      return err.message;
     } finally {
       setBusy(false);
     }
   }
 
+  // Each upload clears the error, so collect them to show every failed file at the end.
   const uploadFiles = async (files) => {
-    for (const file of files) await submit(() => api.captureFile(file));
+    const errors = [];
+    for (const file of files) {
+      const failed = await submit(() => api.captureFile(file));
+      if (failed) errors.push(files.length > 1 ? `${file.name}: ${failed}` : failed);
+    }
+    setError(errors.join(' '));
   };
 
   return (
