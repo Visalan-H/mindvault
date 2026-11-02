@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { startTestApp, waitForDone } from './helpers.js';
+import { CaptureError } from '../src/capture-error.js';
+import { fetchPage } from '../src/url-fetch.js';
 
 let app;
 let site;
@@ -34,6 +36,20 @@ before(async () => {
   const server = http.createServer((req, res) => {
     if (req.url.startsWith('/missing')) {
       res.writeHead(404).end('nope');
+      return;
+    }
+    if (req.url === '/stalls') {
+      res.writeHead(200, { 'content-type': 'text/html' }).write('<html><body>');
+      return;
+    }
+    if (req.url === '/endless') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      const chunk = Buffer.alloc(1024 * 1024, 'a');
+      const pump = () => {
+        while (!res.destroyed && res.write(chunk));
+        if (!res.destroyed) res.once('drain', pump);
+      };
+      pump();
       return;
     }
     res.writeHead(pageStatus, { 'content-type': 'text/html' }).end(page);
@@ -124,6 +140,21 @@ test('capturing a URL whose content is unchanged is a duplicate', async () => {
   const second = await res.json();
   assert.equal(second.duplicate, true);
   assert.equal(second.id, first.id);
+});
+
+test('a page larger than the size cap is rejected without reading it all', async () => {
+  const res = await captureUrl('/endless');
+  assert.equal(res.status, 413);
+  assert.match((await res.json()).error, /larger than/);
+});
+
+test('a page that stalls mid-body fails as a fetch error, not a server error', async () => {
+  await assert.rejects(fetchPage(`${site.url}/stalls`, { timeoutMs: 300 }), (err) => {
+    assert.ok(err instanceof CaptureError);
+    assert.equal(err.status, 502);
+    assert.match(err.message, /timed out/);
+    return true;
+  });
 });
 
 test('a failing or invalid URL is rejected and creates no item', async () => {
