@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { StatusBadge } from './ItemList.jsx';
 
@@ -10,14 +10,19 @@ export default function ItemDrawer({ id, onClose, onOpen, onChanged }) {
   const [error, setError] = useState('');
   const [showText, setShowText] = useState(false);
 
+  // A load for the previous item can finish after the drawer moved on; its results are dropped.
+  const shownId = useRef(id);
+  shownId.current = id;
+
   const load = useCallback(async () => {
     try {
-      const data = await api.getItem(id);
+      const [data, rel] = await Promise.all([api.getItem(id), api.related(id)]);
+      if (shownId.current !== id) return;
       setItem(data);
-      setRelated(await api.related(id));
+      setRelated(rel);
       setError('');
     } catch (err) {
-      setError(err.message);
+      if (shownId.current === id) setError(err.message);
     }
   }, [id]);
 
