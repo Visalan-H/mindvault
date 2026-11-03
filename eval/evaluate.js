@@ -14,6 +14,24 @@ async function searchIds(baseUrl, query, mode) {
   return items.map((item) => Number(item.id));
 }
 
+// Relevant ids are database ids, so a queries file only fits the vault it was written
+// against. A missing or unfinished item would score as a silent miss, so refuse to run.
+export async function checkRelevantIds(baseUrl, queries) {
+  const problems = [];
+  for (const id of [...new Set(queries.flatMap((q) => q.relevant))].sort((a, b) => a - b)) {
+    const res = await fetch(`${baseUrl}/api/items/${id}`);
+    if (res.status === 404) problems.push(`${id} does not exist`);
+    else if (!res.ok) throw new Error(`Item lookup failed (${res.status}) for id ${id}`);
+    else {
+      const { status } = await res.json();
+      if (status !== 'done') problems.push(`${id} is ${status}, not done`);
+    }
+  }
+  if (problems.length) {
+    throw new Error(`Relevant ids do not match this vault: ${problems.join('; ')}`);
+  }
+}
+
 // Runs every query in every mode and returns per-mode averages plus per-query detail.
 export async function evaluate({ baseUrl, queries }) {
   const modes = {};
@@ -76,6 +94,7 @@ export function renderReport({ result, queriesFile, sha256, baseUrl, date }) {
 // Loads the queries file, runs the evaluation, writes eval/results-<timestamp>.md and returns the report.
 export async function runEval({ queriesFile, baseUrl, outDir, now = new Date() }) {
   const { queries, sha256 } = await loadQueries(queriesFile);
+  await checkRelevantIds(baseUrl, queries);
   const result = await evaluate({ baseUrl, queries });
   const report = renderReport({ result, queriesFile, sha256, baseUrl, date: now });
   await mkdir(outDir, { recursive: true });

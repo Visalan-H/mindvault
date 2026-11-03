@@ -57,6 +57,12 @@ test('eval prints a three-row table and writes a results file', async () => {
   assert.ok(report.includes(app.baseUrl));
 });
 
+test('eval refuses a queries file whose relevant ids are not in the vault', async () => {
+  const queriesFile = path.join(dir, 'stale.json');
+  await writeFile(queriesFile, JSON.stringify([{ id: 'q1', query: 'tyres', relevant: [ids.car, 987654] }]));
+  await assert.rejects(runEval({ queriesFile, baseUrl: app.baseUrl, outDir: dir }), /987654 does not exist/);
+});
+
 test('items listing accepts a limit and rejects bad values', async () => {
   const ok = await fetch(`${app.baseUrl}/api/items?limit=2`);
   assert.equal((await ok.json()).length, 2);
