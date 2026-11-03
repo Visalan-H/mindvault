@@ -1,6 +1,6 @@
 services:
   db:
-    image: paradedb/paradedb:latest
+    image: paradedb/paradedb:0.26.4-pg18
     container_name: mindvault-db
     restart: unless-stopped
     environment:
