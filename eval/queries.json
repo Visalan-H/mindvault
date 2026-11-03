@@ -1,0 +1,22 @@
+[
+  { "id": "q1", "query": "cheap weekend trip to a hill station from Chennai", "relevant": [7] },
+  { "id": "q2", "query": "landing a drone on a moving train", "relevant": [8] },
+  { "id": "q3", "query": "early screening for autism in children", "relevant": [9] },
+  { "id": "q4", "query": "generating medical device designs with AI", "relevant": [10] },
+  { "id": "q5", "query": "Heisenberg uncertainty principle", "relevant": [11] },
+  { "id": "q6", "query": "using screenshots to prompt AI for website design", "relevant": [12] },
+  { "id": "q7", "query": "connecting old PLCs to the cloud with an ESP32", "relevant": [13] },
+  { "id": "q8", "query": "SQL exercises with users and events tables", "relevant": [14] },
+  { "id": "q9", "query": "ambulances routed to hospitals with free emergency beds", "relevant": [15] },
+  { "id": "q10", "query": "logging in once to access many apps", "relevant": [16] },
+  { "id": "q11", "query": "trading checklist for higher timeframe key levels", "relevant": [17] },
+  { "id": "q12", "query": "back emf in DC motors", "relevant": [18] },
+  { "id": "q13", "query": "vampire count and his castle in Transylvania", "relevant": [19] },
+  { "id": "q14", "query": "REST API request that returns a book by ISBN", "relevant": [20] },
+  { "id": "q15", "query": "half adder Verilog code", "relevant": [21] },
+  { "id": "q16", "query": "Islamic architecture domes and minarets", "relevant": [22] },
+  { "id": "q17", "query": "ancient water storage wells with steps in India", "relevant": [23] },
+  { "id": "q18", "query": "queueing problems with Poisson arrivals", "relevant": [24] },
+  { "id": "q19", "query": "healthcare AI projects", "relevant": [9, 10, 15] },
+  { "id": "q20", "query": "architecture of historic buildings", "relevant": [22, 23] }
+]
