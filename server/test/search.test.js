@@ -49,6 +49,11 @@ test('bm25 finds an exact code that dense misses', async () => {
   assert.deepEqual(dense.body, []);
 });
 
+test('bm25 matches other forms of the same word', async () => {
+  assert.equal((await search('invoices', 'bm25')).body[0]?.id, ids.invoice);
+  assert.equal((await search('growing tomato', 'bm25')).body[0]?.id, ids.garden);
+});
+
 test('dense finds a paraphrase that bm25 misses', async () => {
   const dense = await search('automobile', 'dense');
   assert.equal(dense.body[0].id, ids.car);
