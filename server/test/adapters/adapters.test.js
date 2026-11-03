@@ -39,7 +39,10 @@ test('ollama embedder splits large inputs into batches', async () => {
   const embedder = createOllamaEmbedder({ url: 'http://x', fetch });
   const result = await embedder.embedDocuments(Array.from({ length: 70 }, (_, i) => `t${i}`));
   assert.equal(result.length, 70);
-  assert.equal(calls.length, 3);
+  assert.deepEqual(
+    calls.map((c) => c.body.input.length),
+    [8, 8, 8, 8, 8, 8, 8, 8, 6],
+  );
 });
 
 test('ollama embedder rejects wrong dimensions and non-2xx responses', async () => {

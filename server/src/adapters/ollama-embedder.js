@@ -1,6 +1,6 @@
 export const EMBEDDING_DIMENSIONS = 768;
 const MODEL = 'nomic-embed-text';
-const BATCH_SIZE = 32;
+const BATCH_SIZE = 8;
 
 export function createOllamaEmbedder({
   url = process.env.OLLAMA_URL ?? 'http://localhost:11434',
