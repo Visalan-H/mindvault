@@ -18,9 +18,11 @@ const BM25_LIST = `
     ) best
    ORDER BY score DESC, id LIMIT ${LIST_SIZE}`;
 
-// The HNSW scan needs a LIMIT to stay an index scan, so it fetches DENSE_CANDIDATES
-// nearest chunks and the best per item is picked from those. A document with more
-// chunks than that closer to the query than any other item can still crowd it out.
+// Dense fetches the DENSE_CANDIDATES nearest chunks and picks the best per item from
+// those. A document with more chunks than that closer to the query than any other item
+// can still crowd it out. On a small vault the planner skips HNSW and sorts every chunk
+// exactly; on a large one the HNSW scan stops at hnsw.max_scan_tuples (default 20,000),
+// so a selective done filter can leave fewer candidates than the limit.
 const DENSE_CANDIDATES = 1000;
 const denseList = (v) => `
   SELECT id, source_id, ROW_NUMBER() OVER (ORDER BY dist, id) AS rank, 1 - dist AS score
@@ -88,8 +90,8 @@ export async function search(db, embedder, query, mode) {
   // Dense-only binds just the vector as $1; hybrid binds the query text then the vector.
   const params = mode === 'dense' ? [vector] : plan.dense ? [query, vector] : [query];
   if (!plan.dense) return (await db.query(sql, params)).rows;
-  // HNSW returns at most ef_search rows (default 40) and filters can drop more, so
-  // widen the scan and let it iterate until it has DENSE_CANDIDATES chunks.
+  // When the planner uses HNSW, a plain scan returns at most ef_search rows (default 40)
+  // and the done filter can drop more, so widen it and let it iterate toward the limit.
   const client = await db.connect();
   try {
     await client.query('BEGIN');
