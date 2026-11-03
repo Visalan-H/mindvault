@@ -6,22 +6,40 @@ const RRF_K = 60;
 
 const DONE = `EXISTS (SELECT 1 FROM processing_attempts a WHERE a.source_id = c.source_id AND a.status = 'done')`;
 
+// Each list keeps one best chunk per item before taking the top LIST_SIZE. Cutting at
+// chunk level let one long document fill every slot and push other items out.
 const BM25_LIST = `
-  SELECT c.id, ROW_NUMBER() OVER (ORDER BY paradedb.score(c.id) DESC) AS rank,
-         paradedb.score(c.id) AS score
-    FROM chunks c
-   WHERE c.id @@@ paradedb.match('text', $1) AND ${DONE}
-   ORDER BY paradedb.score(c.id) DESC LIMIT ${LIST_SIZE}`;
+  SELECT id, source_id, ROW_NUMBER() OVER (ORDER BY score DESC, id) AS rank, score
+    FROM (
+      SELECT DISTINCT ON (c.source_id) c.id, c.source_id, paradedb.score(c.id) AS score
+        FROM chunks c
+       WHERE c.id @@@ paradedb.match('text', $1) AND ${DONE}
+       ORDER BY c.source_id, paradedb.score(c.id) DESC, c.position
+    ) best
+   ORDER BY score DESC, id LIMIT ${LIST_SIZE}`;
 
+// The HNSW scan needs a LIMIT to stay an index scan, so it fetches DENSE_CANDIDATES
+// nearest chunks and the best per item is picked from those. A document with more
+// chunks than that closer to the query than any other item can still crowd it out.
+const DENSE_CANDIDATES = 1000;
 const denseList = (v) => `
-  SELECT c.id, ROW_NUMBER() OVER (ORDER BY c.embedding <=> ${v}::vector) AS rank,
-         1 - (c.embedding <=> ${v}::vector) AS score
-    FROM chunks c
-   WHERE c.embedding IS NOT NULL AND ${DONE}
-     AND 1 - (c.embedding <=> ${v}::vector) > 0
-   ORDER BY c.embedding <=> ${v}::vector LIMIT ${LIST_SIZE}`;
+  SELECT id, source_id, ROW_NUMBER() OVER (ORDER BY dist, id) AS rank, 1 - dist AS score
+    FROM (
+      SELECT DISTINCT ON (source_id) id, source_id, dist
+        FROM (
+          SELECT c.id, c.source_id, c.position, c.embedding <=> ${v}::vector AS dist
+            FROM chunks c
+           WHERE c.embedding IS NOT NULL AND ${DONE}
+           ORDER BY c.embedding <=> ${v}::vector LIMIT ${DENSE_CANDIDATES}
+        ) nearest
+       WHERE 1 - dist > 0
+       ORDER BY source_id, dist, position
+    ) best
+   ORDER BY dist, id LIMIT ${LIST_SIZE}`;
 
-// Ranked chunk lists per mode; every variant yields (chunk_id, score).
+// Ranked lists per mode, one chunk per item; every variant yields (chunk_id, score).
+// Hybrid fuses on the item, since bm25 and dense can pick different best chunks of it;
+// the snippet comes from the bm25 chunk when there is one.
 function chunkScores(mode, hasVector) {
   if (mode === 'bm25') return { sql: `WITH ranked AS (${BM25_LIST}) SELECT id, score FROM ranked`, bm25: true, dense: false };
   if (mode === 'dense') return { sql: `WITH ranked AS (${denseList('$1')}) SELECT id, score FROM ranked`, bm25: false, dense: true };
@@ -32,7 +50,7 @@ function chunkScores(mode, hasVector) {
       sql: `WITH ${parts.join(', ')}
             SELECT COALESCE(b.id, d.id) AS id,
                    COALESCE(1.0 / (${RRF_K} + b.rank), 0) + COALESCE(1.0 / (${RRF_K} + d.rank), 0) AS score
-              FROM bm25 b FULL OUTER JOIN dense d ON d.id = b.id`,
+              FROM bm25 b FULL OUTER JOIN dense d ON d.source_id = b.source_id`,
       bm25: true,
       dense: true,
     };
@@ -70,8 +88,8 @@ export async function search(db, embedder, query, mode) {
   // Dense-only binds just the vector as $1; hybrid binds the query text then the vector.
   const params = mode === 'dense' ? [vector] : plan.dense ? [query, vector] : [query];
   if (!plan.dense) return (await db.query(sql, params)).rows;
-  // HNSW returns at most ef_search rows (default 40) and filters can drop more,
-  // so widen the scan to keep the dense list at its full 50.
+  // HNSW returns at most ef_search rows (default 40) and filters can drop more, so
+  // widen the scan and let it iterate until it has DENSE_CANDIDATES chunks.
   const client = await db.connect();
   try {
     await client.query('BEGIN');
